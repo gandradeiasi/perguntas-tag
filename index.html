@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerenciador de Perguntas & Tags</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --bg: #f3f4f6;
+            --card-bg: #ffffff;
+            --text: #1f2937;
+            --text-light: #6b7280;
+            --border: #e5e7eb;
+            --danger: #ef4444;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            padding-bottom: 20px;
+        }
+
+        /* Header e Tabs */
+        header {
+            padding: 20px;
+            border-bottom: 1px solid var(--border);
+            text-align: center;
+        }
+
+        h1 { margin: 0; font-size: 1.5rem; }
+
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 15px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            color: var(--text-light);
+            transition: all 0.2s;
+        }
+
+        .tab-btn:hover { background-color: #f9fafb; }
+        
+        .tab-btn.active {
+            color: var(--primary);
+            border-bottom: 3px solid var(--primary);
+        }
+
+        /* Conteúdo das Abas */
+        .tab-content { display: none; padding: 20px; }
+        .tab-content.active { display: block; }
+
+        /* Formulário */
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 1rem;
+            box-sizing: border-box;
+        }
+
+        button.add-btn {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        button.add-btn:hover { background-color: var(--primary-hover); }
+
+        /* Lista de Perguntas */
+        .question-list { list-style: none; padding: 0; margin-top: 20px; }
+
+        .question-item {
+            background: #fff;
+            border: 1px solid var(--border);
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .q-content strong { display: block; margin-bottom: 4px; color: var(--primary); font-size: 0.85rem; text-transform: uppercase;}
+        .q-content span { display: block; margin-bottom: 5px; }
+        .q-meta { font-size: 0.75rem; color: var(--text-light); }
+
+        .delete-btn {
+            background: none;
+            border: none;
+            color: var(--text-light);
+            cursor: pointer;
+            font-size: 1.2rem;
+            margin-left: 10px;
+        }
+        .delete-btn:hover { color: var(--danger); }
+
+        /* Lista de Tags */
+        .tags-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+        }
+
+        .tag-card {
+            background: #f0f9ff;
+            border: 1px solid #bae6fd;
+            padding: 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.1s;
+            position: relative;
+        }
+
+        .tag-card:hover {
+            transform: translateY(-2px);
+            background: #e0f2fe;
+        }
+
+        .tag-card:active { transform: translateY(0); }
+
+        .tag-name { font-weight: bold; color: var(--primary); }
+        .tag-count { font-size: 0.85rem; color: var(--text-light); margin-top: 5px; }
+        .copy-hint { 
+            position: absolute; 
+            right: 15px; 
+            top: 15px; 
+            font-size: 0.8rem; 
+            color: var(--text-light);
+            opacity: 0.6;
+        }
+
+        /* Notificação Toast */
+        #toast {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 4px;
+            padding: 16px;
+            position: fixed;
+            z-index: 1;
+            left: 50%;
+            bottom: 30px;
+            transform: translateX(-50%);
+            font-size: 17px;
+        }
+
+        #toast.show {
+            visibility: visible;
+            -webkit-animation: fadein 0.5s, fadeout 0.5s 2.5s;
+            animation: fadein 0.5s, fadeout 0.5s 2.5s;
+        }
+
+        @keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
+        @keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 0; opacity: 0;} }
+
+        .empty-state { text-align: center; color: var(--text-light); margin-top: 30px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Memo Perguntas</h1>
+    </header>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('questions')">Adicionar / Lista</button>
+        <button class="tab-btn" onclick="switchTab('tags')">Ver Tags</button>
+    </div>
+
+    <div id="tab-questions" class="tab-content active">
+        <div class="input-group">
+            <label>Pergunta</label>
+            <input type="text" id="questionInput" placeholder="Digite a dúvida aqui...">
+        </div>
+
+        <div class="input-group">
+            <label>Tag (Categoria)</label>
+            <input list="tags-datalist" id="tagInput" placeholder="Selecione ou crie uma nova tag">
+            <datalist id="tags-datalist">
+                </datalist>
+        </div>
+
+        <button class="add-btn" onclick="addQuestion()">Adicionar Pergunta</button>
+
+        <hr style="margin: 25px 0; border: 0; border-top: 1px solid var(--border);">
+
+        <h3>Lista de Perguntas</h3>
+        <ul id="questionsList" class="question-list">
+            </ul>
+    </div>
+
+    <div id="tab-tags" class="tab-content">
+        <div class="alert" style="margin-bottom: 15px; font-size: 0.9rem; color: var(--text-light);">
+            ℹ️ Clique em um cartão para copiar todas as perguntas daquela tag separadas por pipe (|).
+        </div>
+        <div id="tagsList" class="tags-grid">
+            </div>
+    </div>
+</div>
+
+<div id="toast">Copiado para a área de transferência!</div>
+
+<script>
+    const STORAGE_KEY = 'app_perguntas_db';
+    // 48 horas em milissegundos
+    const EXPIRATION_TIME = 48 * 60 * 60 * 1000; 
+
+    // Inicialização
+    document.addEventListener('DOMContentLoaded', () => {
+        cleanupOldQuestions();
+        renderQuestions();
+        updateDatalist();
+    });
+
+    // --- Lógica de Dados ---
+
+    function getQuestions() {
+        const data = localStorage.getItem(STORAGE_KEY);
+        return data ? JSON.parse(data) : [];
+    }
+
+    function saveQuestions(questions) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(questions));
+        updateDatalist(); // Atualiza o dropdown sempre que salvar
+    }
+
+    function cleanupOldQuestions() {
+        const questions = getQuestions();
+        const now = Date.now();
+        
+        const freshQuestions = questions.filter(q => {
+            return (now - q.timestamp) < EXPIRATION_TIME;
+        });
+
+        if (questions.length !== freshQuestions.length) {
+            saveQuestions(freshQuestions);
+            console.log(`Limpou ${questions.length - freshQuestions.length} perguntas antigas.`);
+        }
+    }
+
+    function addQuestion() {
+        const qInput = document.getElementById('questionInput');
+        const tInput = document.getElementById('tagInput');
+        
+        const text = qInput.value.trim();
+        let tag = tInput.value.trim();
+
+        if (!text) {
+            alert("Por favor, digite uma pergunta.");
+            return;
+        }
+
+        if (!tag) {
+            tag = "Geral"; // Tag padrão se vazia
+        }
+
+        const questions = getQuestions();
+        questions.unshift({ // Adiciona no começo da lista
+            id: Date.now().toString(), // ID único simples
+            text: text,
+            tag: tag,
+            timestamp: Date.now()
+        });
+
+        saveQuestions(questions);
+        
+        // Limpar inputs
+        qInput.value = '';
+        tInput.value = '';
+        
+        renderQuestions();
+        showToast("Pergunta adicionada!");
+    }
+
+    function deleteQuestion(id) {
+        let questions = getQuestions();
+        questions = questions.filter(q => q.id !== id);
+        saveQuestions(questions);
+        renderQuestions();
+    }
+
+    // --- Lógica de Interface ---
+
+    function switchTab(tabName) {
+        // Classes dos botões
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        event.target.classList.add('active');
+
+        // Visibilidade do conteúdo
+        document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+        
+        if (tabName === 'questions') {
+            document.getElementById('tab-questions').classList.add('active');
+            renderQuestions();
+        } else {
+            document.getElementById('tab-tags').classList.add('active');
+            renderTags();
+        }
+    }
+
+    function renderQuestions() {
+        const list = document.getElementById('questionsList');
+        const questions = getQuestions();
+        list.innerHTML = '';
+
+        if (questions.length === 0) {
+            list.innerHTML = '<div class="empty-state">Nenhuma pergunta ativa.</div>';
+            return;
+        }
+
+        questions.forEach(q => {
+            const li = document.createElement('li');
+            li.className = 'question-item';
+            
+            // Formatar data relativa (ex: "há 2 horas")
+            const hoursAgo = Math.floor((Date.now() - q.timestamp) / (1000 * 60 * 60));
+            const timeString = hoursAgo === 0 ? "menos de 1h" : `${hoursAgo}h atrás`;
+
+            li.innerHTML = `
+                <div class="q-content">
+                    <strong>${escapeHtml(q.tag)}</strong>
+                    <span>${escapeHtml(q.text)}</span>
+                    <div class="q-meta">🕒 ${timeString}</div>
+                </div>
+                <button class="delete-btn" onclick="deleteQuestion('${q.id}')" title="Excluir">&times;</button>
+            `;
+            list.appendChild(li);
+        });
+    }
+
+    function renderTags() {
+        const list = document.getElementById('tagsList');
+        const questions = getQuestions();
+        list.innerHTML = '';
+
+        if (questions.length === 0) {
+            list.innerHTML = '<div class="empty-state">Nenhuma tag disponível.</div>';
+            return;
+        }
+
+        // Agrupar por tags
+        const tagsMap = {};
+        questions.forEach(q => {
+            if (!tagsMap[q.tag]) tagsMap[q.tag] = [];
+            tagsMap[q.tag].push(q.text);
+        });
+
+        Object.keys(tagsMap).sort().forEach(tagName => {
+            const div = document.createElement('div');
+            div.className = 'tag-card';
+            div.onclick = () => copyTagContent(tagName, tagsMap[tagName]);
+            
+            div.innerHTML = `
+                <div class="tag-name"># ${escapeHtml(tagName)}</div>
+                <div class="tag-count">${tagsMap[tagName].length} pergunta(s)</div>
+                <div class="copy-hint">COPIAR</div>
+            `;
+            list.appendChild(div);
+        });
+    }
+
+    function updateDatalist() {
+        const datalist = document.getElementById('tags-datalist');
+        const questions = getQuestions();
+        const uniqueTags = [...new Set(questions.map(q => q.tag))].sort();
+        
+        datalist.innerHTML = '';
+        uniqueTags.forEach(tag => {
+            const option = document.createElement('option');
+            option.value = tag;
+            datalist.appendChild(option);
+        });
+    }
+
+    function copyTagContent(tagName, questionsArray) {
+        // Junta com pipe |
+        const textToCopy = questionsArray.join(' | ');
+        
+        navigator.clipboard.writeText(textToCopy).then(() => {
+            showToast(`Perguntas de "${tagName}" copiadas!`);
+        }).catch(err => {
+            console.error('Erro ao copiar', err);
+            alert('Erro ao copiar para área de transferência.');
+        });
+    }
+
+    // --- Utilitários ---
+
+    function showToast(message) {
+        const x = document.getElementById("toast");
+        x.innerText = message;
+        x.className = "show";
+        setTimeout(function(){ x.className = x.className.replace("show", ""); }, 3000);
+    }
+
+    function escapeHtml(text) {
+        if (!text) return text;
+        return text
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+</script>
+
+</body>
+</html>
