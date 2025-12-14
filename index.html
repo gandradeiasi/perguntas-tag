@@ -221,7 +221,7 @@
             <label>Tag (Categoria)</label>
             <input list="tags-datalist" id="tagInput" placeholder="Selecione ou crie uma nova tag">
             <datalist id="tags-datalist">
-                </datalist>
+            </datalist>
         </div>
 
         <button class="add-btn" onclick="addQuestion()">Adicionar Pergunta</button>
@@ -230,15 +230,15 @@
 
         <h3>Lista de Perguntas</h3>
         <ul id="questionsList" class="question-list">
-            </ul>
+        </ul>
     </div>
 
     <div id="tab-tags" class="tab-content">
         <div class="alert" style="margin-bottom: 15px; font-size: 0.9rem; color: var(--text-light);">
-            ℹ️ Clique em um cartão para copiar todas as perguntas daquela tag separadas por pipe (|).
+            ℹ️ Clique em um cartão para copiar as perguntas e <b>opcionalmente excluí-las</b>.
         </div>
         <div id="tagsList" class="tags-grid">
-            </div>
+        </div>
     </div>
 </div>
 
@@ -323,6 +323,20 @@
         renderQuestions();
     }
 
+    // Função nova para excluir em massa por tag
+    function deleteQuestionsByTag(tagName) {
+        let questions = getQuestions();
+        // Mantém apenas as perguntas que NÃO são dessa tag
+        questions = questions.filter(q => q.tag !== tagName);
+        saveQuestions(questions);
+        
+        // Atualiza as telas
+        renderQuestions();
+        renderTags(); 
+        
+        showToast(`Perguntas de "${tagName}" excluídas.`);
+    }
+
     // --- Lógica de Interface ---
 
     function switchTab(tabName) {
@@ -392,6 +406,7 @@
         Object.keys(tagsMap).sort().forEach(tagName => {
             const div = document.createElement('div');
             div.className = 'tag-card';
+            // Passa os dados para a função de cópia
             div.onclick = () => copyTagContent(tagName, tagsMap[tagName]);
             
             div.innerHTML = `
@@ -422,6 +437,18 @@
         
         navigator.clipboard.writeText(textToCopy).then(() => {
             showToast(`Perguntas de "${tagName}" copiadas!`);
+
+            // Pequeno delay para garantir que o Toast apareça e o usuário perceba a cópia
+            setTimeout(() => {
+                const userConfirmed = confirm(
+                    `As perguntas da tag "${tagName}" foram copiadas.\n\nDeseja EXCLUIR essas perguntas da lista agora?`
+                );
+
+                if (userConfirmed) {
+                    deleteQuestionsByTag(tagName);
+                }
+            }, 150);
+
         }).catch(err => {
             console.error('Erro ao copiar', err);
             alert('Erro ao copiar para área de transferência.');
